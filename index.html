@@ -199,7 +199,7 @@ function importAocc(){
  const raw=$("aoccPaste").value.trim();
  if(!raw){$("aoccPreview").textContent="กรุณาวางข้อความจาก AOCC ก่อน";return;}
  const {records,errors}=parseAoccText(raw);
- $("longList").innerHTML="";$("shortList").innerHTML="";$("remoteEveningStands").value="";
+ $("longList").innerHTML="";$("shortList").innerHTML=""; // Preserve manually entered evening Remote Stand IDs when parsing closure items.
  records.forEach(r=>{
   // Keep the full original AOCC wording in the report; use parsed duration only for classification.
   const label=r.raw.replace(/\\s*\\|\\s*/g," / ");
@@ -211,6 +211,7 @@ function importAocc(){
   (lines.length?"\\n"+lines.join("\\n"):"")+
   (errors.length?"\\n\\nต้องตรวจสอบ:\\n"+errors.join("\\n"):"");
  if(records.length)setStatus("นำเข้ารายการแล้ว กรุณาตรวจสอบรายละเอียดและกดสร้างรายงาน");
+ // Rebuild LINE output using the preserved evening Remote Stand IDs.
  makeReport();
 }
 $("parseAocc").addEventListener("click",importAocc);
