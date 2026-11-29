@@ -159,11 +159,36 @@ function parseAoccText(raw){
   const causeMatch=line.match(/(?:เพื่อ|เนื่องจาก)\s*(.*?)(?=\s*ตั้งแต่|$)/i);
   const cause=(causeMatch?causeMatch[1]:"ไม่ระบุสาเหตุ").trim().replace(/[.。]$/,"");
   const timeText=(line.match(/ตั้งแต่[\s\S]*$/i)||[""])[0].replace(/\s+/g," ").trim();
-  const dt=[...line.matchAll(/วันที่\s*\d{1,2}\s*[ก-๙.]+\s*\d{2,4}\s*เวลา\s*\d{1,2}\.\d{2}\s*น?/g)].map(m=>parseThaiDateTime(m[0]));
+  const dtMatches=[...line.matchAll(/วันที่\s*\d{1,2}\s*[ก-๙.]+\s*\d{2,4}\s*เวลา\s*\d{1,2}\.\d{2}\s*น?/g)];
+  const dt=dtMatches.map(m=>parseThaiDateTime(m[0])).filter(x=>x!=null);
+  const times=[...line.matchAll(/(?:เวลา\s*)?(\d{1,2})\.(\d{2})\s*น\./g)]
+   .map(m=>({minute:Number(m[1])*60+Number(m[2]),index:m.index}));
   let mins=null, detail="", openEnded=false;
-  if(dt.length>=2){mins=durationBetween(dt[0],dt[1]);detail=`${Math.floor(mins/60)} ชม. ${mins%60} นาที`;}
-  else if(dt.length===1){openEnded=true;detail="ยังไม่ระบุเวลาเปิด";}
-  else {
+  if(dt.length>=2){
+   mins=durationBetween(dt[0],dt[1]);
+   if(mins==null||mins<0){errors.push(`บรรทัด ${index+1}: วันเวลาเริ่มต้น/สิ้นสุดไม่ถูกต้อง`);return;}
+   detail=`${Math.floor(mins/60)} ชม. ${mins%60} นาที`;
+  } else if(dt.length===1 && times.length>=2){
+   const datedPoint=dt[0], datedIndex=dtMatches[0].index;
+   const datedDate=new Date(datedPoint);
+   const datedMinute=datedDate.getUTCHours()*60+datedDate.getUTCMinutes();
+   if(datedIndex<times[0].index){
+    // The explicit date-time is the start; use the next time-only value as the end.
+    const endMinute=times[1].minute;
+    const end=datedPoint+(endMinute<datedMinute?86400000:0);
+    mins=durationBetween(datedPoint,end);
+    detail=`${Math.floor(mins/60)} ชม. ${mins%60} นาที (วันที่ระบุเป็นวันเริ่มต้น)`;
+   }else{
+    // The explicit date-time is the final endpoint; infer the start day from the first time.
+    const startMinute=times[0].minute;
+    const start=datedPoint-(datedMinute<startMinute?86400000:0);
+    mins=durationBetween(start,datedPoint);
+    detail=`${Math.floor(mins/60)} ชม. ${mins%60} นาที (อนุมานวันเริ่มจากเวลาเริ่มและวันที่สิ้นสุด)`;
+   }
+   if(mins==null||mins<0){errors.push(`บรรทัด ${index+1}: ไม่สามารถคำนวณช่วงเวลาจากข้อความได้`);return;}
+  } else if(dt.length===1){
+   openEnded=true;detail="ยังไม่ระบุเวลาเปิด";
+  } else {
    mins=parseTimeOnly(line);
    if(mins!=null)detail=`${Math.floor(mins/60)} ชม. ${mins%60} นาที (คำนวณจากเวลา โดยสมมติวันเดียวกันหรือข้ามเที่ยงคืน)`;
    else {errors.push(`บรรทัด ${index+1}: ไม่พบวันเวลาเริ่ม/สิ้นสุดที่อ่านได้`);return;}
