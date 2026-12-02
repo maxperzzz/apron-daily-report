@@ -44,13 +44,13 @@ table{border-collapse:collapse;width:100%;min-width:440px;font-size:12px}th,td{p
  <div class="field"><label>ช่วงเวลารายงาน</label><div class="grid2"><input id="start" type="time" value="08:00" aria-label="เวลาเริ่ม"><input id="end" type="time" value="17:00" aria-label="เวลาสิ้นสุด"></div></div>
 </div>
 <div class="section">1. Contact Gate · ข้อมูลจากศูนย์ AOCC</div>
-<div class="muted">กรอกจำนวนหลุมจอดที่ไม่ใช้งาน ระบบคำนวณจำนวนที่ใช้งานทันทีเมื่อพิมพ์หรือยืนยันค่า แยกแต่ละประเภทและช่วงเวลา</div>
+<div class="muted">วางข้อมูล AOCC ทั้งหมดในช่องเดียว ระบบจะคำนวณจำนวนหลุมจอดและแยกรายการปิดหลุมจอดให้อัตโนมัติ</div>
 <div class="field" style="margin-top:10px">
- <label for="standCountPaste">นำเข้าจำนวนหลุมจอดจาก AOCC (วางข้อมูล 2.1–2.6)</label>
- <textarea id="standCountPaste" rows="5" placeholder="วางข้อมูล AOCC ข้อ 2.1–2.6 เช่น ไม่มี 2 หลุมจอด (D4 และ G3)"></textarea>
- <div class="actions"><button type="button" class="primary" id="parseStandCounts">แยกจำนวนหลุมจอดอัตโนมัติ</button><button type="button" class="secondary" id="clearStandCounts">ล้างข้อความ</button></div>
- <div class="muted">ระบบอ่านค่าจากข้อความ AOCC ที่วางในแต่ละครั้ง ไม่ได้ล็อกตัวเลขตัวอย่าง: รองรับ “ไม่มี … หลุมจอด (รายชื่อ)” หรือ “ใช้งาน … ไม่มี …” แล้วคำนวณจำนวนใช้งาน/ไม่ใช้งานตามข้อมูลล่าสุด</div>
- <div id="standCountPreview" class="validation" style="white-space:pre-wrap;margin-top:8px">ยังไม่มีการนำเข้าจำนวน</div>
+ <label for="allAoccPaste">นำเข้าข้อมูล AOCC ทั้งหมด (ข้อ 2.1–2.6 และ 3.1–3.3)</label>
+ <textarea id="allAoccPaste" rows="10" placeholder="คัดลอกข้อมูล AOCC ทั้งส่วนจำนวนหลุมจอดและรายการปิดหลุมจอด แล้ววางที่นี่..."></textarea>
+ <div class="actions"><button type="button" class="primary" id="parseAllAocc">แยกข้อมูล AOCC ทั้งหมดอัตโนมัติ</button><button type="button" class="secondary" id="clearAllAocc">ล้างข้อความ</button></div>
+ <div class="muted">วางข้อมูลรวมในครั้งเดียว ระบบจะแยกข้อ 2.1–2.6 เพื่อคำนวณจำนวนใช้งาน/ไม่ใช้งาน และแยกข้อ 3.1–3.3 เพื่อจัดรายการปิดหลุมจอดระยะสั้น/ระยะยาว พร้อมตรวจสอบหมายเลขซ้ำ</div>
+ <div id="allAoccPreview" class="validation" style="white-space:pre-wrap;margin-top:8px">ยังไม่มีการแยกข้อมูล</div>\n <div id="standCountPreview" hidden></div><div id="aoccPreview" hidden></div>
 </div>
 <div class="section">1.1 MTB</div><div class="total-pill">MTB: ตรวจสอบเฉพาะยอดรวม 51 หลุมจอด</div>
 <div class="tablewrap"><table><thead><tr><th>ช่วงเวลา</th><th>ใช้งาน (คำนวณ)</th><th>ไม่ใช้งาน (กรอก)</th></tr></thead><tbody>
@@ -74,13 +74,6 @@ table{border-collapse:collapse;width:100%;min-width:440px;font-size:12px}th,td{p
  <div id="remoteEveningStandCheck" class="validation"></div>
 </div>
 <div class="section">3. รายการการปิดหลุมจอดฯ</div>
-<div class="field">
- <label for="aoccPaste">นำเข้าข้อความจาก AOCC (วางได้หลายรายการ)</label>
- <textarea id="aoccPaste" rows="7" placeholder="วางข้อความรายการปิดหลุมจอดจาก AOCC ที่นี่..."></textarea>
- <div class="actions"><button type="button" class="primary" id="parseAocc">แยกข้อมูลอัตโนมัติ</button><button type="button" class="secondary" id="clearAocc">ล้างข้อความ</button></div>
- <div class="muted">ระบบแยกหมายเลขหลุม สาเหตุ วันเวลา และจัดกลุ่มตามระยะเวลาปิด กรุณาตรวจสอบผลก่อนนำเข้ารายงาน</div>
- <div id="aoccPreview" class="validation" style="white-space:pre-wrap;margin-top:8px">ยังไม่มีการแยกข้อมูล</div>
-</div>
 <div class="field"><label>3.1 ระยะยาว (มากกว่า 24 ชั่วโมง)</label><div id="longList"></div><button type="button" class="add" id="addLong">＋ เพิ่มรายการระยะยาว</button></div>
 <div class="field"><label>3.2 ระยะสั้น (น้อยกว่าหรือเท่ากับ 24 ชั่วโมง)</label><div id="shortList"></div><button type="button" class="add" id="addShort">＋ เพิ่มรายการระยะสั้น</button></div>
 <div class="section">4–5. อากาศยานที่ไม่ทำการบิน</div>
@@ -221,8 +214,8 @@ function parseAoccText(raw){
  });
  return {records:merged,errors};
 }
-function importAocc(){
- const raw=$("aoccPaste").value.trim();
+function importAocc(rawOverride){
+ const raw=(rawOverride??$("allAoccPaste").value).trim();
  if(!raw){$("aoccPreview").textContent="กรุณาวางข้อความจาก AOCC ก่อน";return;}
  const {records,errors}=parseAoccText(raw);
  $("longList").innerHTML="";$("shortList").innerHTML=""; // Preserve manually entered evening Remote Stand IDs when parsing closure items.
@@ -240,12 +233,8 @@ function importAocc(){
  // Rebuild LINE output using the preserved evening Remote Stand IDs.
  makeReport();
 }
-$("parseAocc").addEventListener("click",importAocc);
-$("clearAocc").addEventListener("click",()=>{$("aoccPaste").value="";$("aoccPreview").textContent="ยังไม่มีการแยกข้อมูล";});
-
-
-function importStandCounts(){
- const raw=$("standCountPaste").value.trim();
+function importStandCounts(rawOverride){
+ const raw=(rawOverride??$("allAoccPaste").value).trim();
  if(!raw){$("standCountPreview").className="validation bad";$("standCountPreview").textContent="กรุณาวางข้อมูลจาก AOCC ก่อน";return;}
  const defs=[
   {section:"2.1",label:"Contact Gate (22.00–01.00)",prefix:"mtb",suffix:"Peak",total:fixed.mtb,key:"mtbPeak"},
@@ -307,13 +296,31 @@ function importStandCounts(){
   (warnings.length?"\\n\\nโปรดตรวจสอบ:\\n"+warnings.join("\\n"):"");
  setStatus(warnings.length?"นำเข้าจำนวนแล้ว แต่มีรายชื่อ/จำนวนที่ต้องตรวจสอบก่อนส่งรายงาน":"นำเข้าข้อมูล 2.1–2.6 ครบแล้ว ตรวจสอบ LINE Report ได้เลย");
 }
-$("parseStandCounts").addEventListener("click",importStandCounts);
-$("clearStandCounts").addEventListener("click",()=>{
- $("standCountPaste").value="";
+function importAllAocc(){
+ const raw=$("allAoccPaste").value.trim();
+ if(!raw){$("allAoccPreview").className="validation bad";$("allAoccPreview").textContent="กรุณาวางข้อมูล AOCC ทั้งหมดก่อน";return;}
+ importStandCounts(raw);
+ const countSummary=$("standCountPreview").textContent;
+ const countClass=$("standCountPreview").className;
+ importAocc(raw);
+ const closureSummary=$("aoccPreview").textContent;
+ const countOK=countClass.includes("ok");
+ const closureOK=!closureSummary.includes("ต้องตรวจสอบ:");
+ $("allAoccPreview").className="validation "+(countOK&&closureOK?"ok":"bad");
+ $("allAoccPreview").textContent="ส่วนจำนวนหลุมจอด (ข้อ 2.1–2.6):\n"+countSummary+
+  "\n\nส่วนรายการปิดหลุมจอด (ข้อ 3.1–3.3):\n"+closureSummary;
+ setStatus(countOK&&closureOK
+  ?"แยกข้อมูล AOCC ทั้งจำนวนหลุมจอดและรายการปิดหลุมจอดแล้ว กรุณาตรวจสอบ LINE Report"
+  :"แยกข้อมูลแล้วบางส่วนหรือมีรายการต้องตรวจสอบ กรุณาตรวจผลทั้งสองส่วนก่อนส่งรายงาน");
+}
+$("parseAllAocc").addEventListener("click",importAllAocc);
+$("clearAllAocc").addEventListener("click",()=>{
+ $("allAoccPaste").value="";
  Object.keys(standNamesBySlot).forEach(k=>standNamesBySlot[k]=[]);
- $("remoteEveningStands").value="";
- $("standCountPreview").className="validation";
- $("standCountPreview").textContent="ยังไม่มีการนำเข้าจำนวน";
+ $("longList").innerHTML="";$("shortList").innerHTML="";
+ $("allAoccPreview").className="validation";
+ $("allAoccPreview").textContent="ยังไม่มีการแยกข้อมูล";
+ makeReport();
 });
 
 function setStatus(s){$("status").textContent=s}
@@ -488,8 +495,8 @@ $("reset").addEventListener("click",()=>{
  remoteMorningFreeDayValue=69;
  Object.entries(vals).forEach(([k,v])=>$(k).value=v);
  $("longList").innerHTML="";$("shortList").innerHTML="";
- $("aoccPaste").value="";$("aoccPreview").textContent="ยังไม่มีการแยกข้อมูล";
- $("standCountPaste").value="";$("standCountPreview").className="validation";$("standCountPreview").textContent="ยังไม่มีการนำเข้าจำนวน";
+ $("allAoccPaste").value="";$("allAoccPreview").className="validation";$("allAoccPreview").textContent="ยังไม่มีการแยกข้อมูล";
+ Object.keys(standNamesBySlot).forEach(k=>standNamesBySlot[k]=[]);
  sampleLong.forEach(x=>addClosure("longList",x));sampleShort.forEach(x=>addClosure("shortList",x));
  recalculateFromInputs();makeReport();setStatus("คืนค่าข้อมูลตัวอย่างแล้ว");
 });
