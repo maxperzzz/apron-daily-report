@@ -47,9 +47,9 @@ table{border-collapse:collapse;width:100%;min-width:440px;font-size:12px}th,td{p
 <div class="muted">กรอกจำนวนหลุมจอดที่ไม่ใช้งาน ระบบคำนวณจำนวนที่ใช้งานทันทีเมื่อพิมพ์หรือยืนยันค่า แยกแต่ละประเภทและช่วงเวลา</div>
 <div class="field" style="margin-top:10px">
  <label for="standCountPaste">นำเข้าจำนวนหลุมจอดจาก AOCC (วางข้อมูล 2.1–2.6)</label>
- <textarea id="standCountPaste" rows="5" placeholder="วางตาราง AOCC ที่มีข้อความ เช่น ใช้งาน 49 หลุมจอด ไม่มี 2 หลุมจอด"></textarea>
+ <textarea id="standCountPaste" rows="5" placeholder="วางข้อมูล AOCC ข้อ 2.1–2.6 เช่น ไม่มี 2 หลุมจอด (D4 และ G3)"></textarea>
  <div class="actions"><button type="button" class="primary" id="parseStandCounts">แยกจำนวนหลุมจอดอัตโนมัติ</button><button type="button" class="secondary" id="clearStandCounts">ล้างข้อความ</button></div>
- <div class="muted">ระบบอ่านตามลำดับ 2.1 Contact Gate (22.00–01.00), 2.2 Contact Gate (17.00–08.00), 2.3 Remote Bay (22.00–01.00), 2.4 Remote Bay (17.00–08.00), 2.5 SAT-1 (22.00–01.00), 2.6 SAT-1 (17.00–08.00) และเติมจำนวนใช้งาน/ไม่ใช้งานให้เอง</div>
+ <div class="muted">ระบบอ่านค่าจากข้อความ AOCC ที่วางในแต่ละครั้ง ไม่ได้ล็อกตัวเลขตัวอย่าง: รองรับ “ไม่มี … หลุมจอด (รายชื่อ)” หรือ “ใช้งาน … ไม่มี …” แล้วคำนวณจำนวนใช้งาน/ไม่ใช้งานตามข้อมูลล่าสุด</div>
  <div id="standCountPreview" class="validation" style="white-space:pre-wrap;margin-top:8px">ยังไม่มีการนำเข้าจำนวน</div>
 </div>
 <div class="section">1.1 MTB</div><div class="total-pill">MTB: ตรวจสอบเฉพาะยอดรวม 51 หลุมจอด</div>
@@ -101,6 +101,7 @@ table{border-collapse:collapse;width:100%;min-width:440px;font-size:12px}th,td{p
 <script>
 const $=id=>document.getElementById(id);
 const fixed={mtb:51,sat:28,remote:69};
+const standNamesBySlot={mtbPeak:[],mtbDay:[],remotePeak:[],remoteDay:[],satPeak:[],satDay:[]};
 const sampleLong=[];
 const sampleShort=[];
 function addClosure(containerId,text=""){
@@ -246,54 +247,70 @@ $("clearAocc").addEventListener("click",()=>{$("aoccPaste").value="";$("aoccPrev
 function importStandCounts(){
  const raw=$("standCountPaste").value.trim();
  if(!raw){$("standCountPreview").className="validation bad";$("standCountPreview").textContent="กรุณาวางข้อมูลจาก AOCC ก่อน";return;}
- // Read the six AOCC rows in their standard order. Ignore table markup, pipes and whitespace.
- const matches=[...raw.matchAll(/ใช้งาน\s*(\d+)\s*หลุมจอด\s*ไม่มี\s*(\d+)\s*หลุมจอด/gi)]
-  .map(m=>({use:Number(m[1]),free:Number(m[2])}));
  const defs=[
-  {label:"2.1 Contact Gate (22.00–01.00)",prefix:"mtb",suffix:"Peak",total:fixed.mtb},
-  {label:"2.2 Contact Gate (17.00–08.00)",prefix:"mtb",suffix:"Day",total:fixed.mtb},
-  {label:"2.3 Remote Bay (22.00–01.00)",prefix:"remote",suffix:"Peak",total:fixed.remote},
-  {label:"2.4 Remote Bay (17.00–08.00)",prefix:"remote",suffix:"Day",total:fixed.remote},
-  {label:"2.5 SAT-1 (22.00–01.00)",prefix:"sat",suffix:"Peak",total:fixed.sat},
-  {label:"2.6 SAT-1 (17.00–08.00)",prefix:"sat",suffix:"Day",total:fixed.sat}
+  {section:"2.1",label:"Contact Gate (22.00–01.00)",prefix:"mtb",suffix:"Peak",total:fixed.mtb,key:"mtbPeak"},
+  {section:"2.2",label:"Contact Gate (17.00–08.00)",prefix:"mtb",suffix:"Day",total:fixed.mtb,key:"mtbDay"},
+  {section:"2.3",label:"Remote Bay (22.00–01.00)",prefix:"remote",suffix:"Peak",total:fixed.remote,key:"remotePeak"},
+  {section:"2.4",label:"Remote Bay (17.00–08.00)",prefix:"remote",suffix:"Day",total:fixed.remote,key:"remoteDay"},
+  {section:"2.5",label:"SAT-1 (22.00–01.00)",prefix:"sat",suffix:"Peak",total:fixed.sat,key:"satPeak"},
+  {section:"2.6",label:"SAT-1 (17.00–08.00)",prefix:"sat",suffix:"Day",total:fixed.sat,key:"satDay"}
  ];
- if(matches.length!==6){
+ const clean=raw.replace(/<br\s*\/?\s*>/gi,"\n").replace(/&nbsp;|&#160;|&#x20;/gi," ").replace(/<[^>]*>/g," ").replace(/\u00a0/g," ");
+ const sections={};
+ defs.forEach((d,i)=>{
+  const marker=new RegExp("ตาม\\s*ข้อ\\s*"+d.section.replace(".","\\.")+"\\b","i");
+  const at=clean.search(marker);
+  if(at<0)return;
+  const next=defs.slice(i+1).map(x=>clean.search(new RegExp("ตาม\\s*ข้อ\\s*"+x.section.replace(".","\\.")+"\\b","i"))).filter(x=>x>at);
+  sections[d.section]=clean.slice(at,next.length?Math.min(...next):clean.length);
+ });
+ const parsed=[],errors=[],warnings=[];
+ defs.forEach(d=>{
+  const section=sections[d.section];
+  if(!section){errors.push(`ไม่พบข้อมูลตามข้อ ${d.section}`);return;}
+  const m=section.match(/ไม่มี\s*(\d+)\s*หลุมจอด\s*(?:\(([^)]*)\))?/i);
+  if(!m){errors.push(`ข้อ ${d.section}: อ่านจำนวน “ไม่มี … หลุมจอด” ไม่ได้`);return;}
+  const free=Number(m[1]), namesText=(m[2]||"").trim();
+  const names=(namesText.match(/[A-Za-z]{0,2}\s*\d{1,4}[A-Za-z]?/g)||[]).map(x=>x.replace(/\s+/g,"").toUpperCase());
+  const unique=[...new Set(names)], duplicate=names.length!==unique.length;
+  if(free<0||free>d.total)errors.push(`ข้อ ${d.section}: จำนวนไม่ใช้งาน ${free} เกินยอดรวม ${d.total}`);
+  let displayNames=[];
+  if(duplicate){
+   const seen=new Set(), repeated=[];
+   names.forEach(name=>{if(seen.has(name)&&!repeated.includes(name))repeated.push(name);seen.add(name);});
+   warnings.push(`⚠️ ข้อ ${d.section}: พบหมายเลขหลุมจอดซ้ำ ${repeated.join(", ")} — ข้อความ AOCC ระบุ ${free} หลุม แต่มีหมายเลขไม่ซ้ำ ${unique.length} หลุม กรุณาตรวจสอบต้นฉบับ`);
+  }
+  if(names.length && unique.length===free && !duplicate)displayNames=unique;
+  else if(names.length && !duplicate)warnings.push(`ข้อ ${d.section}: ระบุไม่ใช้งาน ${free} หลุม แต่พบหมายเลข ${unique.length} หลุม — ใช้จำนวนตาม AOCC และไม่ใส่รายชื่อใน LINE เพื่อป้องกันข้อมูลคลาดเคลื่อน`);
+  else if(names.length && duplicate)warnings.push(`ข้อ ${d.section}: ระบบจะไม่ใส่รายชื่อหลุมใน LINE จนกว่าจะแก้หมายเลขซ้ำ`);
+  else if(free>0)warnings.push(`ข้อ ${d.section}: ไม่มีรายชื่อหลุม ระบบจะใส่เฉพาะจำนวน`);
+  parsed.push({...d,free,use:d.total-free,names:displayNames});
+ });
+ if(errors.length||parsed.length!==6){
   $("standCountPreview").className="validation bad";
-  $("standCountPreview").textContent=`อ่านได้ ${matches.length} แถว แต่ต้องพบ 6 แถว (2.1–2.6) ที่มีข้อความ “ใช้งาน … หลุมจอด ไม่มี … หลุมจอด” กรุณาตรวจสอบว่าคัดลอกตารางมาครบ`;
-  setStatus("นำเข้าจำนวนไม่สำเร็จ: ต้องมีข้อมูลครบ 6 แถว");
+  $("standCountPreview").textContent="ยังไม่ได้นำเข้าข้อมูล:\\n"+errors.join("\\n");
+  setStatus("นำเข้าจำนวนหลุมจอดไม่สำเร็จ กรุณาตรวจสอบข้อมูลข้อ 2.1–2.6");
   return;
  }
- const errors=[];
- matches.forEach((m,i)=>{
-  const d=defs[i];
-  if(m.use+m.free!==d.total)errors.push(`${d.label}: ${m.use}+${m.free} ไม่เท่ากับยอดรวม ${d.total}`);
+ parsed.forEach(d=>{
+  $(d.prefix+"Free"+d.suffix).value=d.free;
+  $(d.prefix+"Use"+d.suffix).value=d.use;
+  standNamesBySlot[d.key]=d.names;
  });
- if(errors.length){
-  $("standCountPreview").className="validation bad";
-  $("standCountPreview").textContent="พบยอดไม่ตรงกับจำนวนหลุมจอดทั้งหมด จึงยังไม่เติมข้อมูล:\\n"+errors.join("\\n");
-  setStatus("⚠️ ยอดจาก AOCC ไม่ตรงกับยอดรวมที่กำหนด");
-  return;
- }
- matches.forEach((m,i)=>{
-  const d=defs[i];
-  $(d.prefix+"Free"+d.suffix).value=m.free;
-  $(d.prefix+"Use"+d.suffix).value=m.use;
- });
- // Keep the evening Remote Bay count from AOCC unless the user has supplied actual stand IDs.
- if(currentShift==="evening" && getRemoteEveningStandList().length===0){
-  $("remoteFreeDay").value=matches[3].free;
- }else if(currentShift==="morning"){
-  remoteMorningFreeDayValue=matches[3].free;
- }
+ $("remoteEveningStands").value=standNamesBySlot.remoteDay.length?formatStandNames(standNamesBySlot.remoteDay):"";
+ if(currentShift==="morning")remoteMorningFreeDayValue=parsed[3].free;
  recalculateFromInputs();
  makeReport();
- $("standCountPreview").className="validation ok";
- $("standCountPreview").textContent=defs.map((d,i)=>`${d.label}: ใช้งาน ${matches[i].use} / ไม่ใช้งาน ${matches[i].free} หลุมจอด`).join("\\n");
- setStatus("นำเข้าจำนวนหลุมจอดครบ 6 ช่วงเวลาแล้ว ตรวจสอบรายงาน LINE ได้เลย");
+ $("standCountPreview").className=warnings.length?"validation bad":"validation ok";
+ $("standCountPreview").textContent=parsed.map(d=>`${d.section} ${d.label}: ใช้งาน ${d.use} / ไม่ใช้งาน ${d.free} หลุมจอด${d.names.length?" "+formatStandNames(d.names):""}`).join("\\n")+
+  (warnings.length?"\\n\\nโปรดตรวจสอบ:\\n"+warnings.join("\\n"):"");
+ setStatus(warnings.length?"นำเข้าจำนวนแล้ว แต่มีรายชื่อ/จำนวนที่ต้องตรวจสอบก่อนส่งรายงาน":"นำเข้าข้อมูล 2.1–2.6 ครบแล้ว ตรวจสอบ LINE Report ได้เลย");
 }
 $("parseStandCounts").addEventListener("click",importStandCounts);
 $("clearStandCounts").addEventListener("click",()=>{
  $("standCountPaste").value="";
+ Object.keys(standNamesBySlot).forEach(k=>standNamesBySlot[k]=[]);
+ $("remoteEveningStands").value="";
  $("standCountPreview").className="validation";
  $("standCountPreview").textContent="ยังไม่มีการนำเข้าจำนวน";
 });
@@ -394,10 +411,10 @@ function makeReport(){
  `${name} (${total} หลุมจอด)`,
  `ช่วงเวลา ${cfg.peak}` ,
  `- ใช้งานไป ${num(prefix+"UsePeak")} หลุมจอด`,
- `- ไม่ใช้งาน ${num(prefix+"FreePeak")} หลุมจอด`,
+ `- ไม่ใช้งาน ${num(prefix+"FreePeak")} หลุมจอด ${standNamesBySlot[prefix+"Peak"].length?formatStandNames(standNamesBySlot[prefix+"Peak"]):""}`.trim(),
  `ช่วงเวลา ${start} - ${end}`,
  `- ใช้งานไป ${num(prefix+"UseDay")} หลุมจอด`,
- `- ไม่ใช้งาน ${num(prefix+"FreeDay")} หลุมจอด`
+ `- ไม่ใช้งาน ${num(prefix+"FreeDay")} หลุมจอด ${standNamesBySlot[prefix+"Day"].length?formatStandNames(standNamesBySlot[prefix+"Day"]):""}`.trim()
  ].join("\n");
  const long=closureValues("longList"),short=closureValues("shortList");
  const out=[
@@ -421,8 +438,9 @@ function makeReport(){
   const remoteBlock=block("Remote Stand",fixed.remote,"remote").split("\n");
   if(currentShift==="evening"){
    const stands=getRemoteEveningStandList();
-   remoteBlock[remoteBlock.length-1]=stands.length
-    ? `- ไม่ใช้งาน ${stands.length} หลุมจอด ${formatStandNames(stands)}`
+   const names=stands.length?stands:standNamesBySlot.remoteDay;
+   remoteBlock[remoteBlock.length-1]=names.length
+    ? `- ไม่ใช้งาน ${num("remoteFreeDay")} หลุมจอด ${formatStandNames(names)}`
     : `- ไม่ใช้งาน ${num("remoteFreeDay")} หลุมจอด`;
   }
   return remoteBlock.join("\n");
