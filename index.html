@@ -78,8 +78,8 @@ table{border-collapse:collapse;width:100%;min-width:440px;font-size:12px}th,td{p
 <div class="field"><label>3.2 ระยะสั้น (น้อยกว่าหรือเท่ากับ 24 ชั่วโมง)</label><div id="shortList"></div><button type="button" class="add" id="addShort">＋ เพิ่มรายการระยะสั้น</button></div>
 <div class="section">4–5. อากาศยานที่ไม่ทำการบิน</div>
 <div class="grid2">
-<div class="field"><label>4. อากาศยานไม่ทำการบิน (มากกว่า 7 วัน)</label><input id="parkedAircraft" type="number" min="0" value="0"></div>
-<div class="field"><label>5. อากาศยาน TG ในแผนดังกล่าว</label><input id="tgAircraft" type="number" min="0" value="0"></div>
+<div class="field"><label>4. อากาศยานไม่ทำการบิน (มากกว่า 7 วัน)</label><input id="parkedAircraft" type="number" min="0" value="21"></div>
+<div class="field"><label>5. อากาศยาน TG ในแผนดังกล่าว</label><input id="tgAircraft" type="number" min="0" value="9"></div>
 </div>
 <div class="actions"><button class="secondary" id="reset">คืนค่าตัวอย่าง</button><button class="primary" id="generate">สร้างรายงาน</button></div>
 <p class="muted">ข้อมูลเริ่มต้นอ้างอิงจากตัวอย่างวันที่ 12 พ.ย. 69 คุณสามารถแก้ไขตัวเลขและรายการได้</p>
@@ -491,7 +491,7 @@ $("copy").addEventListener("click",async()=>{
 });
 $("reset").addEventListener("click",()=>{
  $("date").value="";updateShiftUI();
- const vals={mtbFreePeak:51,mtbFreeDay:51,satFreePeak:28,satFreeDay:28,remoteFreePeak:69,remoteFreeDay:69,parkedAircraft:0,tgAircraft:0};
+ const vals={mtbFreePeak:51,mtbFreeDay:51,satFreePeak:28,satFreeDay:28,remoteFreePeak:69,remoteFreeDay:69,parkedAircraft:21,tgAircraft:9};
  remoteMorningFreeDayValue=69;
  Object.entries(vals).forEach(([k,v])=>$(k).value=v);
  $("longList").innerHTML="";$("shortList").innerHTML="";
