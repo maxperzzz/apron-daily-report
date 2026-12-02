@@ -297,7 +297,8 @@ function importStandCounts(){
   $(d.prefix+"Use"+d.suffix).value=d.use;
   standNamesBySlot[d.key]=d.names;
  });
- $("remoteEveningStands").value=standNamesBySlot.remoteDay.length?formatStandNames(standNamesBySlot.remoteDay):"";
+ // AOCC import contributes counts only to the LINE report; do not expose the pasted stand list there.
+ $("remoteEveningStands").value="";
  if(currentShift==="morning")remoteMorningFreeDayValue=parsed[3].free;
  recalculateFromInputs();
  makeReport();
@@ -411,10 +412,10 @@ function makeReport(){
  `${name} (${total} หลุมจอด)`,
  `ช่วงเวลา ${cfg.peak}` ,
  `- ใช้งานไป ${num(prefix+"UsePeak")} หลุมจอด`,
- `- ไม่ใช้งาน ${num(prefix+"FreePeak")} หลุมจอด ${standNamesBySlot[prefix+"Peak"].length?formatStandNames(standNamesBySlot[prefix+"Peak"]):""}`.trim(),
+ `- ไม่ใช้งาน ${num(prefix+"FreePeak")} หลุมจอด`,
  `ช่วงเวลา ${start} - ${end}`,
  `- ใช้งานไป ${num(prefix+"UseDay")} หลุมจอด`,
- `- ไม่ใช้งาน ${num(prefix+"FreeDay")} หลุมจอด ${standNamesBySlot[prefix+"Day"].length?formatStandNames(standNamesBySlot[prefix+"Day"]):""}`.trim()
+ `- ไม่ใช้งาน ${num(prefix+"FreeDay")} หลุมจอด`
  ].join("\n");
  const long=closureValues("longList"),short=closureValues("shortList");
  const out=[
