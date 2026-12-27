@@ -256,7 +256,8 @@ function importStandCounts(rawOverride){
  const parsed=[],errors=[],warnings=[];
  defs.forEach(d=>{
   const section=sections[d.section];
-  if(!section){errors.push(`ไม่พบข้อมูลตามข้อ ${d.section}`);return;}
+  // If AOCC omits a section entirely, treat its unavailable stands as zero.
+  if(!section){parsed.push({...d,free:0,use:d.total,names:[]});return;}
   const m=section.match(/ไม่มี\s*(\d+)\s*หลุมจอด\s*(?:\(([^)]*)\))?/i);
   if(!m){errors.push(`ข้อ ${d.section}: อ่านจำนวน “ไม่มี … หลุมจอด” ไม่ได้`);return;}
   const free=Number(m[1]), namesText=(m[2]||"").trim();
